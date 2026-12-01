@@ -65,7 +65,7 @@ def model_error_message(exc, log_location):
     status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
     if status == 429:
         return (
-            "Model call failed (HTTP 429): the deployment's rate limit was exceeded after retries. "
+            "Model call failed (HTTP 429): the deployment's rate limit was exceeded. "
             "Increase the deployment capacity or retry shortly."
         )
     detail = f" (HTTP {int(status)})" if isinstance(status, int) else ""
