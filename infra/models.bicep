@@ -10,7 +10,7 @@ param llmDeploymentName string = 'gpt-6.1-sol'
 param llmModelName string = 'gpt-6.1-sol'
 param llmModelVersion string = '2026-09-29'
 @minValue(1)
-param llmCapacity int = 10
+param llmCapacity int = 100
 param decisionDeploymentName string = 'decision-1.1'
 param decisionModelName string = 'Microsoft-Decision-1.1'
 param decisionModelVersion string = '1'

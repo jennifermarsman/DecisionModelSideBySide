@@ -61,6 +61,17 @@ def config():
     )
 
 
+def model_error_message(exc, log_location):
+    status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+    if status == 429:
+        return (
+            "Model call failed (HTTP 429): the deployment's rate limit was exceeded after retries. "
+            "Increase the deployment capacity or retry shortly."
+        )
+    detail = f" (HTTP {int(status)})" if isinstance(status, int) else ""
+    return f"Model call failed{detail}. See the {log_location} for details."
+
+
 def normalize_labels(labels):
     return [
         {"name": str(l.get("name", "")).strip(), "description": str(l.get("description", "")).strip()}
@@ -135,9 +146,7 @@ def classify(model):
         return jsonify(CLASSIFIERS[model](text, labels))
     except Exception as exc:  # details go to the server log, not the browser
         app.logger.exception("Classification failed")
-        status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
-        detail = f" (HTTP {int(status)})" if isinstance(status, int) else ""
-        return jsonify({"error": f"Model call failed{detail}. See the server console for details."}), 502
+        return jsonify({"error": model_error_message(exc, "server console")}), 502
     finally:
         _batch_slots.release()
 
@@ -198,9 +207,9 @@ def run_batch(model, scenario):
                     "total": len(items), "index": index,
                 })
             events.put({"type": "done", "wall_ms": (time.perf_counter() - start) * 1000})
-        except Exception:
+        except Exception as exc:
             app.logger.exception("Batch classification failed")
-            events.put({"type": "error", "error": "Model call failed. See the server logs for details."})
+            events.put({"type": "error", "error": model_error_message(exc, "server logs")})
         finally:
             events.put(None)
             finish("producer")

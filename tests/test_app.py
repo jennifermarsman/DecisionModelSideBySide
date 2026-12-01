@@ -421,6 +421,53 @@ def test_batch_failure_is_logged_and_never_reported_as_done(monkeypatch, client,
     assert "Batch classification failed" in caplog.text
 
 
+def test_batch_throttling_reports_rate_limit(monkeypatch, client):
+    monkeypatch.setenv("MOCK_MODELS", "true")
+
+    class Throttled(Exception):
+        status_code = 429
+
+    def fail(text, labels):
+        raise Throttled()
+
+    monkeypatch.setitem(app_module.CLASSIFIERS, "openai", fail)
+    response = client.post("/api/run/openai/expenses", json={"labels": LABELS})
+    error = [json.loads(line) for line in response.data.splitlines()][-1]
+    assert error["type"] == "error"
+    assert "HTTP 429" in error["error"] and "rate limit" in error["error"]
+
+
+def test_openai_client_retries_throttled_requests(monkeypatch):
+    import httpx2 as httpx
+
+    monkeypatch.setenv("MODEL_AUTH_MODE", "api-key")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "key")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.openai.azure.com/")
+    attempts = []
+
+    def respond(request):
+        attempts.append(request)
+        if len(attempts) <= 3:
+            return httpx.Response(429, headers={"retry-after-ms": "1"}, json={"error": {"code": "429"}})
+        return httpx.Response(200, json={
+            "id": "test", "object": "chat.completion", "created": 1, "model": "chat",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "Other"},
+                         "finish_reason": "stop"}],
+        })
+
+    classifiers._openai_client.cache_clear()
+    client = classifiers._openai_client()
+    try:
+        with httpx.Client(transport=httpx.MockTransport(respond)) as http_client:
+            client.with_options(http_client=http_client).chat.completions.create(
+                model="chat", messages=[{"role": "user", "content": "hi"}],
+            )
+        assert len(attempts) == 4
+    finally:
+        client.close()
+        classifiers._openai_client.cache_clear()
+
+
 def test_batch_disconnect_stops_after_inflight_call(monkeypatch, client):
     monkeypatch.setenv("MOCK_MODELS", "true")
     monkeypatch.setattr(app_module, "load_data", lambda path: ["first", "second"])

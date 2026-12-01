@@ -109,7 +109,7 @@ cloud. Nothing below requires local Docker. These files recreate the demo:
   Log Analytics workspace.
 - [`infra/models.bicep`](infra/models.bicep): Foundry account and the two model
   deployments used by the live demo on **November 19, 2026**: `gpt-6.1-sol`
-  version `2026-09-29`, capacity `10`, and `Microsoft-Decision-1.1` version `1`,
+  version `2026-09-29`, capacity `100`, and `Microsoft-Decision-1.1` version `1`,
   capacity `2160`; both `DataZoneStandard`.
 - [`scripts/deploy.py`](scripts/deploy.py): applies the hosting template,
   grants registry pull and model inference access, builds the current checkout
@@ -178,7 +178,7 @@ new globally unique name by adding `accountName=<new-unique-name>` to the
 deployment's `--parameters`. On every subsequent deployment, pass the same
 `accountName` and any other overrides again; omitted parameters use their defaults.
 Other model settings can be overridden on the same command, for example
-`llmCapacity=10 decisionCapacity=2160`.
+`llmCapacity=100 decisionCapacity=2160`.
 The model template defaults to `authMode=entra`, which disables account API-key
 authentication. Only apply it to a new/dedicated account or one whose consumers
 are ready for Entra authentication; it affects every deployment in that account.
