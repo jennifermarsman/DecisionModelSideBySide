@@ -27,6 +27,9 @@ def _env(name, default=""):
     return os.getenv(name, default).strip()
 
 
+# Low-capacity deployments throttle batches with HTTP 429; the SDK honors Retry-After between attempts.
+OPENAI_MAX_RETRIES = 6
+
 REQUIRED_SETTINGS = {
     "openai": ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_DEPLOYMENT"],
     "decision": ["DECISION_ENDPOINT", "DECISION_DEPLOYMENT"],
@@ -133,6 +136,7 @@ def _openai_client():
     return AzureOpenAI(
         azure_endpoint=_env("AZURE_OPENAI_ENDPOINT"),
         api_version=_env("AZURE_OPENAI_API_VERSION", "2024-10-21"),
+        max_retries=OPENAI_MAX_RETRIES,
         **auth,
     )
 
